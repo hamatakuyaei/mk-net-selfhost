@@ -1,0 +1,41 @@
+{
+  "name": "mk-net",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server/index.js",
+    "start:all": "node --env-file-if-exists=.env scripts/run.js",
+    "check:public": "node scripts/check-public.js",
+    "dev": "vite --host 127.0.0.1",
+    "build": "node scripts/prepare-doc-assets.mjs && node scripts/build-api-spec.mjs && vite build",
+    "test": "node --test tests/*.test.js",
+    "setup": "node scripts/setup.js",
+    "serial": "node --env-file-if-exists=.env scripts/serial.js",
+    "station:init": "node --env-file-if-exists=.env scripts/register.js",
+    "demo": "node --env-file-if-exists=.env scripts/demo.js",
+    "relay": "node --env-file-if-exists=.env scripts/relay.js",
+    "worker:dev": "wrangler dev",
+    "worker:check": "wrangler deploy --dry-run",
+    "deploy": "npm run build && wrangler deploy"
+  },
+  "dependencies": {
+    "@serialport/parser-readline": "^13.0.0",
+    "dotenv": "^17.2.0",
+    "express": "^5.1.0",
+    "fft.js": "^4.0.4",
+    "leaflet": "^1.9.4",
+    "serialport": "^13.0.0",
+    "web-push": "^3.6.7",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "latest",
+    "swagger-ui-dist": "^5.33.3",
+    "vite": "^7.1.0",
+    "wrangler": "^4.0.0"
+  }
+}

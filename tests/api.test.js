@@ -1,0 +1,33 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {WebSocket} from 'ws';
+import {createApp} from '../server/index.js';
+const station={id:'test-point',name:'Test',latitude:35,longitude:139,sampleRate:120,sensor:{model:'LSM6DSV16X',rangeG:2,resolutionBits:16,noiseDensityUgSqrtHz:null},installation:'test'};
+test('registration, private upload, validation, sequence replay and public waveform',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'mk-net-'));const instance=createApp({ADMIN_TOKEN:'x'.repeat(40),DATA_DIR:dir});
+  await new Promise(r=>instance.server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+instance.server.address().port;
+  t.after(async()=>{await instance.close();rmSync(dir,{recursive:true,force:true});});
+  const post=(path,body,token)=>fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${token}`},body:JSON.stringify(body)});
+  assert.equal((await post('/api/v1/stations',station,'bad')).status,401);
+  const registered=await post('/api/v1/stations',station,'x'.repeat(40));assert.equal(registered.status,201);const {token}=await registered.json();
+  const publicList=await fetch(base+'/api/v1/stations').then(r=>r.json());assert.equal(publicList.stations[0].token,undefined);
+  const batch={sequence:0,startedAt:Date.now()-1000,sampleRate:120,unit:'gal',samples:Array.from({length:120},()=>[0,0,980.665])};
+  assert.equal((await post('/api/v1/stations/test-point/samples',batch,'bad')).status,401);
+  const ws=new WebSocket(base.replace('http','ws')+'/ws?station=test-point');await new Promise(r=>ws.once('open',r));
+  const received=new Promise(r=>ws.on('message',data=>{const m=JSON.parse(data);if(m.type==='samples')r(m);}));
+  assert.equal((await post('/api/v1/stations/test-point/samples',batch,token)).status,202);
+  assert.equal((await received).batch.samples.length,120);ws.close();
+  assert.equal((await post('/api/v1/stations/test-point/samples',batch,token)).status,409);
+  assert.equal((await post('/api/v1/stations/test-point/samples',{...batch,sequence:1,unit:'m/s2'},token)).status,400);
+  assert.equal((await post('/api/v1/stations/test-point/samples',{...batch,sequence:1,samples:[[null,0,0]]},token)).status,400);
+  assert.equal((await fetch(base+'/api/v1/stations/test-point/waveform').then(r=>r.json())).batches.length,1);
+});
+test('direct Tunnel origin requires shared secret',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'mk-net-'));const i=createApp({ADMIN_TOKEN:'x'.repeat(40),ORIGIN_SECRET:'private-test',DATA_DIR:dir});
+  await new Promise(r=>i.server.listen(0,'127.0.0.1',r));t.after(async()=>{await i.close();rmSync(dir,{recursive:true,force:true});});
+  const url='http://127.0.0.1:'+i.server.address().port+'/api/v1/stations';
+  assert.equal((await fetch(url)).status,403);assert.equal((await fetch(url,{headers:{'X-MK-Origin-Secret':'private-test'}})).status,200);
+});

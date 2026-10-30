@@ -1,0 +1,24 @@
+node_modules/
+dist/
+.env
+.dev.vars
+.wrangler/
+data/
+*.log
+firmware/config.h
+firmware/mk-net/config.h
+worker-configuration.d.ts
+firmware/build/
+firmware/vendor/
+tools/
+docs/design-reference/
+
+# Local screenshots, scratch files, and firmware images may contain secrets.
+artifacts/
+tmp/
+*.bin
+*.elf
+*.hex
+.env.*
+!.env.*.example
+.dev.vars.*

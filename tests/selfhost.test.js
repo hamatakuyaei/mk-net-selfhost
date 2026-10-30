@@ -1,0 +1,53 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {createServer} from 'node:http';
+import {createApp} from '../server/index.js';
+import {registryApi} from '../worker/registry-api.js';
+import {hash} from '../shared/security.js';
+const station={id:'mk-test',name:'test',latitude:0,longitude:0,sampleRate:120,sensor:{model:'test',rangeG:2,resolutionBits:16,noiseDensityUgSqrtHz:null},installation:'test',demo:true};
+test('Node ingestion avoids registry calls and disk waveforms; cached auth and sequence floor survive restart',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'mk-selfhost-'));let reads=0;
+  const remote=createServer((req,res)=>{reads++;assert.equal(req.headers.authorization,'Bearer private-secret');res.setHeader('content-type','application/json');res.end(JSON.stringify({rows:[{id:station.id,metadata:JSON.stringify(station),token_hash:hash('device-key')}]}));});
+  await new Promise(r=>remote.listen(0,'127.0.0.1',r));
+  const env={ADMIN_TOKEN:'a'.repeat(40),ORIGIN_SECRET:'private-secret',DIRECT_PUBLIC:'true',ALLOWED_ORIGINS:'https://monitor.test',DATA_DIR:dir,REGISTRY_URL:'http://127.0.0.1:'+remote.address().port};
+  let i=createApp(env);await i.ready;await new Promise(r=>i.server.listen(0,'127.0.0.1',r));
+  t.after(async()=>{await i.close();await new Promise(r=>remote.close(r));rmSync(dir,{recursive:true,force:true});});
+  let base='http://127.0.0.1:'+i.server.address().port;
+  const post=(b,origin)=>fetch(base+'/api/v1/stations/mk-test/samples',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer device-key',...(origin?{Origin:origin}:{})},body:JSON.stringify(b)});
+  const at=Date.now()-61000;for(let n=0;n<60;n++)assert.equal((await post({sequence:n,startedAt:at+n*1000,sampleRate:120,unit:'gal',samples:Array.from({length:120},()=>[0,0,980])})).status,202);
+  assert.equal(reads,1);assert.equal(i.engine.summary(station.id).ready,true);
+  assert.equal(i.db.prepare('SELECT count(*) n FROM batches').get().n,0);
+  assert.equal((await post({},'https://evil.test')).status,403);
+  assert.equal((await fetch(base+'/api/v1/stations')).headers.get('access-control-allow-origin'),'*');
+  const health=await (await fetch(base+'/api/v1/health')).json();assert.equal(health.backend,'nodejs-selfhost');
+  await i.close();i=createApp(env);await i.ready;await new Promise(r=>i.server.listen(0,'127.0.0.1',r));base='http://127.0.0.1:'+i.server.address().port;
+  assert.equal((await (await fetch(base+'/api/v1/stations/mk-test/waveform')).json()).batches.length,0);
+  const session=await (await fetch(base+'/api/v1/stations/mk-test/session',{headers:{Authorization:'Bearer device-key'}})).json();assert.equal(session.nextSequence,1024);assert.deepEqual(session.sensor,station.sensor);assert.equal(session.sampleRate,120);
+});
+test('Worker metadata export requires private authentication and contains no plaintext token',async()=>{
+  const env={ORIGIN_SECRET:'private',STATION_REGISTRY_SNAPSHOT:JSON.stringify([{station,tokenHash:hash('device-key')}])};
+  assert.equal((await registryApi(new Request('https://registry/internal/registry'),env)).status,401);
+  const response=await registryApi(new Request('https://registry/internal/registry',{headers:{Authorization:'Bearer private'}}),env);
+  assert.equal(response.status,200);const body=await response.text();assert.ok(!body.includes('device-key'));assert.ok(body.includes(hash('device-key')));
+});
+
+test('Node privacy synchronization clears pre-publication waveforms and survives cached restart',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'mk-private-'));let visibility=0;
+  const remote=createServer((_req,res)=>{res.setHeader('content-type','application/json');res.end(JSON.stringify({rows:[{id:station.id,metadata:JSON.stringify(station),token_hash:hash('private-key'),is_public:visibility}]}));});
+  await new Promise(r=>remote.listen(0,'127.0.0.1',r));
+  const env={ADMIN_TOKEN:'a'.repeat(40),ORIGIN_SECRET:'private-secret',DIRECT_PUBLIC:'true',DATA_DIR:dir,REGISTRY_URL:'http://127.0.0.1:'+remote.address().port};
+  let i=createApp(env);await i.ready;await new Promise(r=>i.server.listen(0,'127.0.0.1',r));let base='http://127.0.0.1:'+i.server.address().port;
+  t.after(async()=>{await i.close();await new Promise(r=>remote.close(r));rmSync(dir,{recursive:true,force:true});});
+  const batch={sequence:0,startedAt:Date.now()-2000,sampleRate:120,unit:'gal',samples:Array.from({length:120},()=>[0,0,980])};
+  assert.equal((await fetch(base+'/api/v1/stations/mk-test/samples',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer private-key'},body:JSON.stringify(batch)})).status,202);
+  assert.equal((await fetch(base+'/api/v1/stations/mk-test/waveform')).status,404);
+  const sync=()=>fetch(base+'/internal/registry-sync',{method:'POST',headers:{Authorization:'Bearer private-secret'}});
+  assert.equal((await fetch(base+'/internal/registry-sync',{method:'POST'})).status,401);
+  visibility=1;assert.equal((await sync()).status,200);assert.equal((await (await fetch(base+'/api/v1/stations/mk-test/waveform')).json()).batches.length,0);
+  visibility=0;assert.equal((await sync()).status,200);await i.close();
+  i=createApp(env);await i.ready;await new Promise(r=>i.server.listen(0,'127.0.0.1',r));base='http://127.0.0.1:'+i.server.address().port;
+  assert.equal((await (await fetch(base+'/api/v1/stations')).json()).stations.length,0);assert.equal((await fetch(base+'/api/v1/stations/mk-test/latest')).status,404);
+});

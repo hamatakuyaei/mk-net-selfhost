@@ -1,0 +1,68 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "mk-net",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-10-15",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": [
+      "/api/*",
+      "/ws",
+      "/relay/*"
+    ]
+  },
+  "vars": {
+    "USE_PC_RELAY": "true",
+    "CLOUD_INGEST": "true"
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "PC_RELAY",
+        "class_name": "PcRelay"
+      },
+      {
+        "name": "OBSERVATIONS",
+        "class_name": "ObservationNetwork"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "PcRelay"
+      ]
+    },
+    {
+      "tag": "v2",
+      "new_sqlite_classes": [
+        "ObservationNetwork"
+      ]
+    }
+  ],
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 0.1
+  },
+  "routes": [
+    {
+      "pattern": "mk-net2.nittc.jp",
+      "custom_domain": true
+    }
+  ],
+  "d1_databases": [
+    {
+      "binding": "PUBLIC_REGISTRY_DB",
+      "database_name": "mk-net-registry",
+      "database_id": "df8f11de-eba6-41be-9f38-135172a82b3a",
+      "migrations_dir": "worker/migrations"
+    }
+  ],
+  "account_id": "0c71822f0122d2f5ed64ada495cc145b"
+}

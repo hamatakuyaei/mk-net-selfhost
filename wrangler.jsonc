@@ -1,0 +1,55 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "mk-net",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-10-15",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": [
+      "/api/*",
+      "/ws",
+      "/relay/*",
+      "/internal/*"
+    ]
+  },
+  "vars": {
+    "SELF_HOSTED": "true",
+    "REALTIME_BASE_URL": "https://mk-net-origin.nittc.jp"
+  },
+  "durable_objects": {
+    "bindings": []
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "PcRelay"
+      ]
+    },
+    {
+      "tag": "v2",
+      "new_sqlite_classes": [
+        "ObservationNetwork"
+      ]
+    }
+  ],
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 0.1
+  },
+  "d1_databases": [
+    {
+      "binding": "PUBLIC_REGISTRY_DB",
+      "database_name": "mk-net-registry",
+      "database_id": "275e8808-9a92-406f-b06b-a0d0dc792d4a",
+      "migrations_dir": "worker/migrations"
+    }
+  ],
+  "account_id": "0fa89a2303e1a358b5b8a1646bd29241",
+  "workers_dev": true
+}
