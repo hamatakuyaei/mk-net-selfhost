@@ -369,3 +369,13 @@ canvas { height: 128px; margin-block: 8px; }
 .station-metadata>div{padding:10px 0;border-bottom:1px solid #ddd}.station-metadata dt{font-size:14px;font-weight:700;color:#444}.station-metadata dd{margin:4px 0 0;white-space:pre-line;overflow-wrap:anywhere}
 
 .header-actions .account-button,.header-actions .account-button:visited{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;max-width:none;min-height:40px;border:1px solid var(--color-key-900);border-radius:6px;color:var(--color-key-900);padding:4px 12px;text-decoration:none}.header-actions .account-button:hover{text-decoration:underline}
+
+/* Historical JMA distributions are separate from live private observations. */
+.station-sidebar.historical-mode { background: #eeeeee; }
+.station-sidebar.historical-mode .panel-header,
+.station-sidebar.historical-mode #station-content { filter: grayscale(1); color: #666666; }
+.station-sidebar.historical-mode #station-content { opacity: .5; user-select: none; }
+.station-history-note { padding: 12px 16px; margin: 0; background: #eeeeee; color: #444444; border-bottom: 1px solid #cccccc; font-size: 14px; }
+.earthquake-audio-controls { margin-bottom: 16px; }
+.earthquake-audio-controls button { min-height: 44px; }
+.earthquake-audio-controls p { margin-top: 8px; }

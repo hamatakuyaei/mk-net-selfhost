@@ -5,6 +5,7 @@ import './style.css';
 import { p2pScale, locatePoints, validCoordinate } from './earthquake.js';
 import {rememberEvent,eventKey,activeWarnings,eventText,historyUrl} from './p2p.js';
 import { setupPanels } from './panel-controls.js';
+import {setupEarthquakeAudio,shouldAnnounce} from './earthquake-audio.js';
 const $=id=>document.getElementById(id);
 let metadataSignature='';
 const classes=['0','1','2','3','4','5弱','5強','6弱','6強','7'];
@@ -95,8 +96,17 @@ function drawWave(){
 }
 new ResizeObserver(drawWave).observe($('waveform'));setInterval(()=>{trimWave();drawWave();},1000);
 const events=new Map();
+const announce=setupEarthquakeAudio($('earthquake-audio'),$('earthquake-audio-status'));
+let historyInitialized=false;
+function stationDisplayMode(historical){
+  const sidebar=$('station-sidebar');
+  sidebar.classList.toggle('historical-mode',historical);
+  $('station-content').inert=historical;
+  $('station-history-note').hidden=!historical;
+}
 
 function showLive(reset=true){
+  stationDisplayMode(false);
   selectedEvent=null;map.removeLayer(earthquakeLayer);earthquakeLayer.clearLayers();liveLayer.addTo(map);
   $('distribution-details').hidden=true;
   $('map').setAttribute('aria-label','MK-NET観測点の参考震度を示す地図');
@@ -104,6 +114,7 @@ function showLive(reset=true){
   renderEarthquakes();if(reset)map.setView([36.7,137.8],5);
 }
 async function selectEarthquake(e){
+  stationDisplayMode(true);
   const key=eventKey(e);selectedEvent=key;renderEarthquakes();
   map.removeLayer(liveLayer);earthquakeLayer.clearLayers();earthquakeLayer.addTo(map);
   $('map').setAttribute('aria-label','選択した地震の震央と気象庁発表の震度分布を示す地図');
@@ -136,7 +147,7 @@ async function selectEarthquake(e){
   if(locations.length)fitMap(locations,10);else map.setView([36.7,137.8],5);
   if(matchMedia('(max-width: 1099px)').matches)$('monitor').scrollIntoView({block:'start'});
 }
-function earthquake(event){if(rememberEvent(events,event)){renderEarthquakes();renderUrgent();}}
+function earthquake(event,history=false){if(rememberEvent(events,event)){renderEarthquakes();renderUrgent();if(shouldAnnounce(event,{history,initialized:historyInitialized}))announce(event);}}
 let urgentSignature='';
 function renderUrgent(){
   const alerts=activeWarnings(events),signature=alerts.map(e=>e.id).join('|');if(signature===urgentSignature)return;urgentSignature=signature;
@@ -164,9 +175,12 @@ function renderEarthquakes(){
 let p2pSocket,p2pRetries=0;
 function connectP2p(){const ws=p2pSocket=new WebSocket('wss://api.p2pquake.net/v2/ws');ws.onopen=()=>{p2pRetries=0;$('p2p-status').textContent='地震情報：リアルタイム配信';void loadEarthquakes();};ws.onmessage=e=>{try{earthquake(JSON.parse(e.data));}catch{}};ws.onclose=()=>{$('p2p-status').textContent='地震情報：再接続中（履歴を定期取得）';setTimeout(connectP2p,Math.min(60000,5000*2**Math.min(p2pRetries++,4))+Math.random()*1000);};ws.onerror=()=>ws.close();}
 let historyLoading=false;
-async function loadEarthquakes(){if(historyLoading)return;historyLoading=true;try{const r=await fetch(historyUrl(),{signal:AbortSignal.timeout(10000)});if(!r.ok)throw Error();const entries=await r.json();if(!Array.isArray(entries))throw Error();if(!entries.length&&!events.size)$('earthquakes').textContent='最近の地震情報はありません';entries.forEach(earthquake);}catch{if(!events.size)$('earthquakes').textContent='過去の地震情報を取得できませんでした';}finally{historyLoading=false;}}
-// History fallback remains well below the provider's 60 requests/minute limit.
-setInterval(()=>{if(!(import.meta.env.DEV&&new URL(location.href).searchParams.get('p2p-preview')==='training')&&(p2pSocket?.readyState!==WebSocket.OPEN||!events.size))void loadEarthquakes();},30000);
+async function loadEarthquakes(){if(historyLoading)return;historyLoading=true;try{const r=await fetch(historyUrl(),{cache:'no-store',signal:AbortSignal.timeout(10000)});if(!r.ok)throw Error();const entries=await r.json();if(!Array.isArray(entries))throw Error();if(!entries.length&&!events.size)$('earthquakes').textContent='最近の地震情報はありません';entries.slice().reverse().forEach(e=>earthquake(e,true));historyInitialized=true;}catch{if(!events.size)$('earthquakes').textContent='過去の地震情報を取得できませんでした';}finally{historyLoading=false;}}
+// Supplement the socket even when it appears open, to recover missed messages.
+const trainingPreview=import.meta.env.DEV&&new URL(location.href).searchParams.get('p2p-preview')==='training';
+setInterval(()=>{if(!trainingPreview)void loadEarthquakes();},30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!trainingPreview)void loadEarthquakes();});
+window.addEventListener('online',()=>{if(!trainingPreview)void loadEarthquakes();});
 const swReady='serviceWorker' in navigator?navigator.serviceWorker.register('/sw.js').then(()=>navigator.serviceWorker.ready):null;
 if(swReady)swReady.catch(()=>{$('push-status').textContent='PWAの初期化に失敗しました';});
 async function removePush(){const saved=JSON.parse(localStorage.getItem('mk-push')||'null');if(saved){const r=await fetch(apiUrl('/api/v1/push/subscriptions/'+saved.id),{method:'DELETE',headers:{Authorization:`Bearer ${saved.token}`}});if(!r.ok&&r.status!==401)throw Error('通知の解除に失敗しました');localStorage.removeItem('mk-push');}$('disable-push').hidden=true;}
