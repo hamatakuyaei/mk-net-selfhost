@@ -11,10 +11,11 @@
   <header class="site-header"><div class="header-inner">
     <a class="brand" href="/" aria-label="MK-NET 民間強振観測網 ホーム"><svg class="brand-symbol" viewBox="0 0 48 48" aria-hidden="true"><rect x="1" y="1" width="46" height="46" rx="8" fill="currentColor"/><path d="M8 26h7l4-10 6 20 6-26 4 16h5" fill="none" stroke="white" stroke-width="2.5" stroke-linejoin="round"/></svg><span>MK-NET<small>民間強振観測網</small></span></a>
     <h1>リアルタイム観測</h1><span class="badge trial-badge">試験運用・参考値</span>
-    <div class="header-actions"><div class="clock"><span>日本標準時</span><time id="clock">--:--:--</time></div><a id="info-button" class="text-button" href="/about/" target="_blank" rel="noopener noreferrer"><span class="desktop-info-label">この観測網について</span><span class="mobile-info-label">観測網について</span><span class="sr-only">（新しいタブで開きます）</span></a><a id="account-button" class="text-button account-button" data-account-link href="/participate/">ログイン</a></div>
+    <div class="header-actions"><button id="install-app" class="secondary-button" type="button" hidden>インストール</button><div class="clock"><span>日本標準時</span><time id="clock">--:--:--</time></div><a id="info-button" class="text-button" href="/about/" target="_blank" rel="noopener noreferrer"><span class="desktop-info-label">この観測網について</span><span class="mobile-info-label">観測網について</span><span class="sr-only">（新しいタブで開きます）</span></a><a id="account-button" class="text-button account-button" data-account-link href="/participate/">ログイン</a></div>
   </div></header>
   <nav class="mobile-nav" aria-label="ページ内メニュー"><a href="#monitor">地図</a><a href="#earthquake-info">地震情報</a><a href="#station-sidebar">観測点</a></nav>
   <div id="urgent-alert" class="urgent-alert" role="alert" hidden></div>
+  <p id="offline-notice" class="offline-notice" role="status" hidden>オフラインです。最新の地震情報・観測値を取得できません。</p>
   <main id="main-content" class="map-workspace" tabindex="-1">
     <section id="monitor" class="map-section" aria-label="観測地図">
       <div id="map" aria-label="MK-NET観測点と選択した地震の震度分布を示す地図"></div>

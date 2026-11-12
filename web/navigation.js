@@ -1,3 +1,4 @@
+import './pwa.js';
 import {loadSession} from './session.js';
 
 async function updateAccountLink(refresh=false){

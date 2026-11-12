@@ -6,6 +6,7 @@ import { p2pScale, locatePoints, validCoordinate } from './earthquake.js';
 import {rememberEvent,eventKey,activeWarnings,eventText,historyUrl} from './p2p.js';
 import { setupPanels } from './panel-controls.js';
 import {setupEarthquakeAudio,shouldAnnounce} from './earthquake-audio.js';
+import {swReady} from './pwa.js';
 const $=id=>document.getElementById(id);
 let metadataSignature='';
 const classes=['0','1','2','3','4','5弱','5強','6弱','6強','7'];
@@ -181,7 +182,6 @@ const trainingPreview=import.meta.env.DEV&&new URL(location.href).searchParams.g
 setInterval(()=>{if(!trainingPreview)void loadEarthquakes();},30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!trainingPreview)void loadEarthquakes();});
 window.addEventListener('online',()=>{if(!trainingPreview)void loadEarthquakes();});
-const swReady='serviceWorker' in navigator?navigator.serviceWorker.register('/sw.js').then(()=>navigator.serviceWorker.ready):null;
 if(swReady)swReady.catch(()=>{$('push-status').textContent='PWAの初期化に失敗しました';});
 async function removePush(){const saved=JSON.parse(localStorage.getItem('mk-push')||'null');if(saved){const r=await fetch(apiUrl('/api/v1/push/subscriptions/'+saved.id),{method:'DELETE',headers:{Authorization:`Bearer ${saved.token}`}});if(!r.ok&&r.status!==401)throw Error('通知の解除に失敗しました');localStorage.removeItem('mk-push');}$('disable-push').hidden=true;}
 $('enable-push').onclick=async()=>{try{

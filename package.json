@@ -11,7 +11,7 @@
     "start:all": "node --env-file-if-exists=.env scripts/run.js",
     "check:public": "node scripts/check-public.js",
     "dev": "vite --host 127.0.0.1",
-    "build": "node scripts/prepare-doc-assets.mjs && node scripts/build-api-spec.mjs && vite build",
+    "build": "node scripts/prepare-doc-assets.mjs && node scripts/build-api-spec.mjs && vite build && node scripts/build-pwa.mjs",
     "test": "node --test tests/*.test.js",
     "setup": "node scripts/setup.js",
     "serial": "node --env-file-if-exists=.env scripts/serial.js",
