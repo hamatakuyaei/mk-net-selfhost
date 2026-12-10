@@ -1,0 +1,17 @@
+# Method B — Per-Node Independent Cloudflare Tunnel Config
+# Each volunteer/region server runs its own isolated Tunnel token & hostname
+# (e.g. node1.mk-net.example.com, node2.mk-net.example.com, ..., nodeN.mk-net.example.com).
+# ESP32s only need ONE entry URL and automatically discover all healthy nodes!
+
+tunnel: YOUR-NODE-TUNNEL-UUID
+credentials-file: /etc/cloudflared/YOUR-NODE-TUNNEL-UUID.json
+
+ingress:
+  - hostname: node1.mk-net.example.com
+    service: http://127.0.0.1:8080
+    originRequest:
+      noHappyEyeballs: true
+      tcpKeepAlive: 30s
+      keepAliveTimeout: 90s
+      connectTimeout: 5s
+  - service: http_status:404

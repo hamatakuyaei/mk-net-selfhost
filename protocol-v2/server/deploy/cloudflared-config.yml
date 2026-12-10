@@ -1,0 +1,22 @@
+# Cloudflare Tunnel (cloudflared) configuration for MK-Net Ingest Server
+# Works with ZERO router port forwarding!
+#
+# Usage:
+#   1. Start mknet-ingest locally:
+#        ./mknet-ingest --node mknet-home-1 --http 127.0.0.1:8080
+#   2. Start cloudflared:
+#        cloudflared tunnel --config cloudflared-config.yml run
+
+tunnel: YOUR-TUNNEL-UUID
+credentials-file: /etc/cloudflared/YOUR-TUNNEL-UUID.json
+
+ingress:
+  - hostname: ingest-a.mk-net.example.com
+    service: http://127.0.0.1:8080
+    originRequest:
+      noHappyEyeballs: true
+      tcpKeepAlive: 30s
+      keepAliveTimeout: 90s
+      connectTimeout: 5s
+      # WebSocket (wss://) is enabled automatically by cloudflared!
+  - service: http_status:404
